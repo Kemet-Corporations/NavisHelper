@@ -15,6 +15,20 @@ namespace NavisHelper
     {
         public override Control CreateControlPane()
         {
+            // Kemet fork: not allowed on this PC (Kemet Domain Lock) = a message instead of the pane, and no agent runtime.
+            if (!KemetAccess.ToolsEnabled)
+            {
+                var locked = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    Text = KemetAccess.LockedText,
+                    Padding = new Padding(16),
+                    AutoSize = false,
+                };
+                locked.CreateControl();
+                return locked;
+            }
+
             Logger.Info("NavisHelperDockPanePlugin.CreateControlPane invoked.", "AgentHost");
             var wpfPanel = new NavisHelperPanel();
             var host = new ElementHost
@@ -36,6 +50,12 @@ namespace NavisHelper
                 host.Child = null;
                 child?.Dispose();
                 host.Dispose();
+            }
+            else
+            {
+                // Kemet fork: the "Kemet PCs only" label; no agent runtime was attached to it.
+                pane?.Dispose();
+                return;
             }
 
             NavisHelper.Agent.AgentRuntime.RestoreBackgroundControl();

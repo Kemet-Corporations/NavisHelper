@@ -11,12 +11,14 @@ namespace NavisHelper
     /// Kemet fork: this plugin no longer builds a "NavisHelper" ribbon tab. The
     /// button that opens the panel is <see cref="ShowNavisHelperAddIn"/>, which
     /// Navisworks shows in its own "Tool Add-ins" tab.
+    /// Kemet fork: the bridge starts only where the Kemet Domain Lock allows (<see cref="KemetAccess"/>).
     /// </summary>
     [Plugin("NavisHelper.RibbonLoader", "NavisHelper", DisplayName = "NavisHelper")]
     public class RibbonLoader : EventWatcherPlugin
     {
         private DispatcherTimer _timer;
         private ExceptionObservation _exceptionObservation;
+        private bool _kemetAllowed;
 
         internal static void EnsureAgentRuntimeInitialized()
         {
@@ -25,6 +27,14 @@ namespace NavisHelper
 
         public override void OnLoaded()
         {
+            // Kemet fork: not allowed on this PC = no MCP bridge, so AI apps cannot reach Navisworks.
+            _kemetAllowed = KemetAccess.ToolsEnabled;
+            if (!_kemetAllowed)
+            {
+                Logger.Info("Kemet Domain Lock: not allowed on this PC, the agent runtime (MCP bridge) is not started.", "AgentHost");
+                return;
+            }
+
             StopObservationAndTimer();
             _exceptionObservation = new ExceptionObservation();
             _exceptionObservation.Start();
@@ -47,6 +57,7 @@ namespace NavisHelper
 
         public override void OnUnloading()
         {
+            if (!_kemetAllowed) return;   // Kemet fork: nothing was started
             try
             {
                 AgentRuntime.Shutdown();
