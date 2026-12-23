@@ -2,8 +2,9 @@
 //
 // MASTER COPY: Kemet-KeyMaker\shared\KemetDomainLock.cs. Copy this file
 // UNCHANGED into every Kemet package (Kemet Addons, Kemet Addons Legacy,
-// Kemet-ToolBox, Kemet Navis Addons, Kemet AutoCAD Addons). To change a value,
-// change it here and copy the file again.
+// Kemet-ToolBox, Kemet Navis Addons, Kemet AutoCAD Addons, Kemet Calculations)
+// and both engine forks (NavisHelper, AutoCAD_mcp). To change a value, change
+// it here and copy the file again.
 //
 // No Revit, Navisworks or AutoCAD API: plain C# 7.3, builds on .NET Framework
 // 4.8 and .NET 8. Offline: no network call.
@@ -13,6 +14,11 @@
 //   2. Otherwise a valid unlock key in %AppData%\Kemet\unlock.key   -> on.
 //   3. Otherwise locked (only when Enforce is true; watch mode locks nobody).
 //   4. If the check itself fails -> on (a bug must never lock the office).
+//
+// Lock test: a file %AppData%\Kemet\lock-test.txt makes THIS Windows user behave
+// as if Enforce were true, so the real lock can be tried on one PC (the IT
+// laptop) while everyone else stays in watch mode. It can only lock, never
+// unlock, so it is safe to ship. About shows "[lock test]".
 //
 // How a package uses it, once at startup:
 //   AccessDecision d = KemetDomainLock.Check("Kemet Addons");
@@ -80,6 +86,34 @@ namespace Kemet.DomainLock
 
         public static string LogPath { get { return Path.Combine(KemetFolder, "DomainLock.log"); } }
 
+        /// <summary>The "lock me" file of a lock test (see the top of this file).</summary>
+        public static string LockTestPath { get { return Path.Combine(KemetFolder, "lock-test.txt"); } }
+
+        private static int _lockTest = -1;
+
+        /// <summary>True when this user has a lock-test file: the lock acts as if Enforce were true.</summary>
+        public static bool LockTest
+        {
+            get
+            {
+                if (_lockTest < 0)
+                {
+                    try { _lockTest = File.Exists(LockTestPath) ? 1 : 0; }
+                    catch { _lockTest = 0; }
+                }
+                return _lockTest == 1;
+            }
+        }
+
+        /// <summary>Whether the lock really locks this session: Enforce, or a lock test on this PC.</summary>
+        public static bool Enforced { get { return Enforce || LockTest; } }
+
+        private static string ModeTag(string watch)
+        {
+            if (Enforce) return "";
+            return LockTest ? " [lock test]" : watch;
+        }
+
         private static AccessDecision _current;
 
         /// <summary>The decision of this session; made on first use.</summary>
@@ -93,7 +127,7 @@ namespace Kemet.DomainLock
         }
 
         /// <summary>Whether the package turns its tools on this session.</summary>
-        public static bool ToolsEnabled { get { return !Enforce || Current.Allowed; } }
+        public static bool ToolsEnabled { get { return !Enforced || Current.Allowed; } }
 
         /// <summary>True in the last <see cref="ReminderDays"/> days of an unlock key.</summary>
         public static bool ShowReminder
@@ -143,7 +177,7 @@ namespace Kemet.DomainLock
         /// <summary>One line for the About window.</summary>
         public static string AboutLine
         {
-            get { return "Access: " + Current.Summary + (Enforce ? "" : " [watch mode, nobody is locked]"); }
+            get { return "Access: " + Current.Summary + ModeTag(" [watch mode, nobody is locked]"); }
         }
 
         /// <summary>
@@ -227,7 +261,7 @@ namespace Kemet.DomainLock
 
                 string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) +
                               "  " + (packageName ?? "?") + "  " + (d.Allowed ? "ALLOWED" : "LOCKED") +
-                              "  " + d.Summary + (Enforce ? "" : "  [watch mode]") + Environment.NewLine;
+                              "  " + d.Summary + ModeTag("  [watch mode]") + Environment.NewLine;
                 File.AppendAllText(path, line);
             }
             catch
