@@ -44,10 +44,10 @@ namespace Kemet.DomainLock
     internal static class KemetDomainLock
     {
         /// <summary>
-        /// False = watch mode: decide and log, lock nobody. Set to true only after
+        /// True since Dec 2026 (lock tested on the IT laptop). False = watch mode: decide and log, lock nobody. Set to true only after
         /// the About window on an office PC says "Kemet domain account".
         /// </summary>
-        public static readonly bool Enforce = false;
+        public static readonly bool Enforce = true;
 
         /// <summary>
         /// Kemet's domain SID: "whoami /user" on an office PC minus the last
